@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -55,7 +55,7 @@ jobs:
             # Permissions, components and intent filters, for comparing the two builds.
             "$BT/aapt2" dump xmltree --file AndroidManifest.xml "$apk" \
               | grep -E "^ *E: (uses-permission|activity|service|receiver|action|category)|A: .*android:(name|exported|foregroundServiceType)" \
-              | sed -E 's/ *\(line=[0-9]+\)//; s/\(0x[0-9a-f]+\)//; s/"\.([A-Za-z]+)"/"dev.pushguard.\1"/g' \
+              | sed -E 's/ *\\(line=[0-9]+\\)//; s/\\(0x[0-9a-f]+\\)//; s/"\\.([A-Za-z]+)"/"dev.pushguard.\\1"/g' \
               > "$(basename "$apk").manifest.txt"
             echo "OK: $apk"
           done
@@ -69,3 +69,16 @@ jobs:
           path: |
             app/build/outputs/apk/debug/app-debug.apk
             PushGuard.apk
+
+      # Publish permanent GitHub Releases for manual runs and pushes to main.
+      # Pull-request builds remain test-only and do not publish releases.
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: pushguard-v0.1.${{ github.run_number }}
+          name: PushGuard v0.1.${{ github.run_number }}
+          generate_release_notes: true
+          files: |
+            PushGuard.apk
+            app/build/outputs/apk/debug/app-debug.apk
